@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101014">
+<title>YSA Gospel Studio</title>
+<style>
+:root{--bg:#101014;--panel:#1a1a22;--panel2:#22222c;--gold:#e5b84b;--muted:#a7a7b5;--white:#f7f5ef;--red:#ef5b62;--green:#5ecb91}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:22px 18px 16px;background:linear-gradient(135deg,#211d14,#101014 70%);border-bottom:1px solid #33313a}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;border:1.5px solid var(--gold);border-radius:14px;display:grid;place-items:center;color:var(--gold);font-weight:900;letter-spacing:-2px;font-size:18px}
+h1{font-size:20px;margin:0;letter-spacing:.3px}header p{margin:4px 0 0;color:var(--muted);font-size:12px}
+main{max-width:760px;margin:auto;padding:16px;display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid #30303a;border-radius:18px;padding:16px}
+.section-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+h2{font-size:15px;margin:0}.hint{font-size:12px;color:var(--muted)}
+button,.file-label{border:0;border-radius:12px;padding:12px 15px;background:var(--gold);color:#19150b;font-weight:750;font-size:14px;cursor:pointer}
+button.secondary,.file-label.secondary{background:var(--panel2);color:var(--white);border:1px solid #3b3b47}
+button.danger{background:#482329;color:#ffdce0;border:1px solid #75343d}
+button:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+input[type=file]{display:none}
+select,input[type=text]{background:var(--panel2);color:var(--white);border:1px solid #41414c;border-radius:10px;padding:11px;min-width:0}
+select{flex:1}
+.meter{height:8px;border-radius:99px;background:#33333e;overflow:hidden;margin:14px 0 7px}.meter span{display:block;height:100%;width:0;background:var(--gold);transition:width .15s}
+.timer{font-variant-numeric:tabular-nums;font-size:28px;font-weight:750;letter-spacing:1px}
+.track{display:flex;align-items:center;gap:10px;background:var(--panel2);padding:11px;border-radius:12px;margin-top:9px}
+.track .tag{font-size:11px;color:var(--gold);font-weight:800;width:55px}
+.track .trackname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track audio{width:100%;height:34px;margin-top:7px}
+.track-wrap{width:100%}.small{font-size:11px;color:var(--muted)}
+#status{color:var(--muted);font-size:12px;margin-top:10px;min-height:16px}
+footer{text-align:center;color:#777783;font-size:11px;padding:8px 20px 24px}
+@media(min-width:600px){main{grid-template-columns:1fr 1fr}.wide{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="logo">YSA</div><div><h1>YSA Gospel Studio</h1><p>Record • Practise • Layer • Worship</p></div></div></header>
+<main>
+<section class="card">
+ <div class="section-title"><h2>Studio recorder</h2><span class="hint">Voice recording</span></div>
+ <label class="hint" for="part">Choose vocal part</label>
+ <div class="row" style="margin:7px 0 14px"><select id="part"><option>Soprano</option><option>Alto</option><option>Tenor</option><option>Bass</option><option>Lead vocal</option></select></div>
+ <div class="timer" id="timer">00:00</div><div class="meter"><span id="meter"></span></div>
+ <div class="row"><button id="record">● Record</button><button id="stop" class="danger" disabled>■ Stop</button></div>
+ <div id="status">Ready. Allow microphone access when your browser asks.</div>
+</section>
+<section class="card">
+ <div class="section-title"><h2>Instrumental player</h2><span class="hint">Import a backing track</span></div>
+ <label class="file-label secondary" for="backing">＋ Choose audio file</label><input id="backing" type="file" accept="audio/*">
+ <p class="small" id="backingName">No instrumental selected</p>
+ <audio id="player" controls style="width:100%;margin-top:8px"></audio>
+</section>
+<section class="card wide">
+ <div class="section-title"><h2>Your vocal tracks</h2><span class="hint" id="count">0 tracks</span></div>
+ <div class="hint">Record each part separately. Your takes will appear here so you can play them back.</div>
+ <div id="tracks"><p class="small">No recordings yet.</p></div>
+ <div class="row" style="margin-top:14px"><button class="secondary" id="clear">Clear all tracks</button></div>
+</section>
+<section class="card wide">
+ <div class="section-title"><h2>Practice tools</h2><span class="hint">Quick reference</span></div>
+ <div class="row">
+  <button class="secondary" onclick="playTone(261.63)">C</button>
+  <button class="secondary" onclick="playTone(293.66)">D</button>
+  <button class="secondary" onclick="playTone(329.63)">E</button>
+  <button class="secondary" onclick="playTone(349.23)">F</button>
+  <button class="secondary" onclick="playTone(392)">G</button>
+  <button class="secondary" onclick="playTone(440)">A</button>
+  <button class="secondary" onclick="playTone(493.88)">B</button>
+ </div>
+ <p class="small">Tap a note to hear a reference tone. Use it to practise matching pitch.</p>
+</section>
+</main>
+<footer>YSA Gospel Studio • Initial mobile studio version</footer>
+<script>
+let recorder=null, chunks=[], started=0, ticker=null, stream=null, tracks=[];
+const $=id=>document.getElementById(id);
+function timeFmt(ms){let s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+$('record').onclick=async()=>{
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  chunks=[];recorder=new MediaRecorder(stream);
+  recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  recorder.onstop=()=>{
+   const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});
+   const url=URL.createObjectURL(blob);
+   const part=$('part').value;
+   tracks.unshift({blob,url,part,name:part+' take '+(tracks.filter(t=>t.part===part).length+1),date:new Date()});
+   renderTracks();stream.getTracks().forEach(t=>t.stop());$('status').textContent='Recording saved on this page. Download it to keep a copy.';
+  };
+  recorder.start();started=Date.now();$('record').disabled=true;$('stop').disabled=false;$('status').textContent='Recording '+$('part').value+'…';
+  ticker=setInterval(()=>{$('timer').textContent=timeFmt(Date.now()-started);$('meter').style.width=(15+Math.random()*75)+'%'},200);
+ }catch(e){$('status').textContent='Microphone unavailable. Open this file in Chrome and allow microphone access. ('+e.message+')'}
+};
+$('stop').onclick=()=>{if(recorder&&recorder.state!=='inactive')recorder.stop();clearInterval(ticker);$('record').disabled=false;$('stop').disabled=true;$('meter').style.width='0%'};
+$('backing').onchange=e=>{const f=e.target.files[0];if(!f)return;$('player').src=URL.createObjectURL(f);$('backingName').textContent=f.name};
+function renderTracks(){
+ $('count').textContent=tracks.length+' track'+(tracks.length===1?'':'s');
+ $('tracks').innerHTML='';
+ if(!tracks.length){$('tracks').innerHTML='<p class="small">No recordings yet.</p>';return}
+ tracks.forEach((t,i)=>{
+  const wrap=document.createElement('div');wrap.className='track';
+  const inner=document.createElement('div');inner.className='track-wrap';
+  inner.innerHTML='<div class="row"><span class="tag"></span><span class="trackname"></span><button class="secondary" style="padding:7px 10px;font-size:12px">Download</button><button class="danger" style="padding:7px 10px;font-size:12px">Delete</button></div><audio controls></audio>';
+  inner.querySelector('.tag').textContent=t.part.toUpperCase();
+  inner.querySelector('.trackname').textContent=t.name;
+  inner.querySelector('audio').src=t.url;
+  inner.querySelectorAll('button')[0].onclick=()=>{const a=document.createElement('a');a.href=t.url;a.download='YSA-'+t.part.replaceAll(' ','-')+'-'+(i+1)+'.webm';a.click()};
+  inner.querySelectorAll('button')[1].onclick=()=>{URL.revokeObjectURL(t.url);tracks.splice(i,1);renderTracks()};
+  wrap.append(inner);$('tracks').append(wrap);
+ });
+}
+$('clear').onclick=()=>{if(!confirm('Delete all recordings from this page?'))return;tracks.forEach(t=>URL.revokeObjectURL(t.url));tracks=[];renderTracks()};
+function playTone(freq){
+ try{const ctx=new (window.AudioContext||window.webkitAudioContext)();const osc=ctx.createOscillator(),gain=ctx.createGain();osc.frequency.value=freq;osc.type='sine';gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.18,ctx.currentTime+.03);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+1.1);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+1.15);osc.onended=()=>ctx.close()}catch(e){}
+}
+</script>
+</body></html>
